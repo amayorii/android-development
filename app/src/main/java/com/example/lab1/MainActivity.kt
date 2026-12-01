@@ -33,10 +33,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.mutableIntStateOf
-import com.example.lab1.ui.theme.Lab1Theme
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navigation
+import com.example.lab1.ui.theme.Lab1Theme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,166 +55,222 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+enum class AppDestinations(
+    val label: String,
+    val icon: Int,
+    val route: String
+) {
+    HOME("Home", R.drawable.ic_home, "home"),
+    FRIENDS("Friends", R.drawable.ic_friends, "friends"),
+    SETTINGS("Settings", R.drawable.ic_settings, "settings"),
+}
+
+object HomeRoutes {
+    const val SUB_1 = "home_1"
+    const val SUB_2 = "home_2"
+    const val SUB_3 = "home_3"
+    const val SUB_4 = "home_4"
+}
+
 @PreviewScreenSizes
 @Composable
 fun Lab1App() {
-    var currentDestination by rememberSaveable { mutableStateOf(AppDestinations.HOME) }
-
-    var saveableStateHolder = rememberSaveableStateHolder();
+    val navController = rememberNavController()
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = navBackStackEntry?.destination
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
-            AppDestinations.entries.forEach {
+            AppDestinations.entries.forEach { destination ->
+                val isSelected = currentDestination?.hierarchy?.any { it.route == destination.route } == true
                 item(
                     icon = {
                         Icon(
-                            painterResource(it.icon),
-                            contentDescription = it.label
+                            painterResource(destination.icon),
+                            contentDescription = destination.label
                         )
                     },
-                    label = { Text(it.label) },
-                    selected = it == currentDestination,
-                    onClick = { currentDestination = it }
+                    label = { Text(destination.label) },
+                    selected = isSelected,
+                    onClick = {
+                        navController.navigate(destination.route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
                 )
             }
         }
     ) {
         Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-            saveableStateHolder.SaveableStateProvider(currentDestination) {
-                when(currentDestination){
-                    AppDestinations.HOME -> HomeScreen(
-                        Modifier.padding(innerPadding)
-                    )
-                    AppDestinations.FRIENDS -> FriendsScreen(
-                        Modifier.padding(innerPadding)
-                    )
-                    AppDestinations.SETTINGS -> SettingsScreen(
-                        Modifier.padding(innerPadding)
-                    )
-                }
-            }
-        }
-    }
-}
-
-enum class AppDestinations(
-    val label: String,
-    val icon: Int,
-) {
-    HOME("Home", R.drawable.ic_home),
-    FRIENDS("Friends", R.drawable.ic_friends),
-    SETTINGS("Settings", R.drawable.ic_settings),
-}
-
-@Composable
-fun HomeScreen(modifier: Modifier = Modifier, viewModel: MainViewModel = viewModel()) {
-    var homeText by remember { mutableStateOf("this is home screen") }
-    var subScreen by rememberSaveable { mutableIntStateOf(1) }
-    val itemsList by viewModel.items.collectAsState()
-
-    when(subScreen){
-        1 -> {
-            Column(
-                modifier = modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.Top,
-                horizontalAlignment = Alignment.CenterHorizontally
+            NavHost(
+                navController = navController,
+                startDestination = AppDestinations.HOME.route,
+                modifier = Modifier.padding(innerPadding)
             ) {
-                Text(
-                    text = homeText,
-                    color = Color(Color.Cyan.value)
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Button(
-                    onClick = {
-                        homeText = "yeah welcome"
-                    },
-                    modifier = Modifier.width(200.dp).height(50.dp)
+                navigation(
+                    startDestination = HomeRoutes.SUB_1,
+                    route = AppDestinations.HOME.route
                 ) {
-                    Text("Welcome")
-                }
-                Spacer(modifier = Modifier.height(16.dp));
-                Button(
-                    onClick = {
-                        subScreen = 2;
-                    },
-                    modifier = Modifier.width(200.dp).height(50.dp)
-                ) {
-                    Text("Next screen")
-                }
-            }
-        }
-
-        2 -> {
-            Column(
-                modifier = modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(text = "first subscreen", color = Color.Magenta)
-                Spacer(modifier = Modifier.height(16.dp))
-                Button(onClick = { subScreen = 3 }) {
-                    Text("Next screen")
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-                Button(onClick = { subScreen = 1 }) {
-                    Text("Previous screen")
-                }
-            }
-        }
-
-        3 -> {
-            Column(
-                modifier = modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.Bottom,
-                horizontalAlignment = Alignment.End
-            ) {
-                Text(
-                    text = "second subscreen",
-                    color = Color.Yellow
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Button(onClick = { subScreen = 4 }) {
-                    Text("Next screen")
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-                Button(onClick = { subScreen = 2 }) {
-                    Text("Previous screen")
-                }
-            }
-        }
-
-        4 -> {
-            Column(
-                modifier = modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentPadding = PaddingValues(bottom = 16.dp)
-                ) {
-                    items(
-                        items = itemsList,
-                        key = { it.id }
-                    ) { currentItem ->
-                        when (currentItem) {
-                            is CarItem -> CarItemView(currentItem)
-                            is MotorcycleItem -> MotorcycleItemView(currentItem)
-                            is PopularBrandsItem -> PopularBrandsHorizontalView(currentItem)
-                        }
+                    composable(HomeRoutes.SUB_1) {
+                        HomeScreen1(
+                            onNextClick = { navController.navigate(HomeRoutes.SUB_2) }
+                        )
+                    }
+                    composable(HomeRoutes.SUB_2) {
+                        HomeScreen2(
+                            onNextClick = { navController.navigate(HomeRoutes.SUB_3) },
+                            onPrevClick = { navController.popBackStack() }
+                        )
+                    }
+                    composable(HomeRoutes.SUB_3) {
+                        HomeScreen3(
+                            onNextClick = { navController.navigate(HomeRoutes.SUB_4) },
+                            onPrevClick = { navController.popBackStack() }
+                        )
+                    }
+                    composable(HomeRoutes.SUB_4) {
+                        HomeScreen4(
+                            onPrevClick = { navController.popBackStack() }
+                        )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                composable(AppDestinations.FRIENDS.route) {
+                    FriendsScreen()
+                }
 
-                Button(onClick = { subScreen = 3 }) {
-                    Text("Previous screen")
+                composable(AppDestinations.SETTINGS.route) {
+                    SettingsScreen()
                 }
             }
         }
     }
+}
 
+@Composable
+fun HomeScreen1(
+    modifier: Modifier = Modifier,
+    onNextClick: () -> Unit
+) {
+    var homeText by rememberSaveable { mutableStateOf("this is home screen") }
+
+    Column(
+        modifier = modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Top,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = homeText,
+            color = Color(Color.Cyan.value)
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(
+            onClick = {
+                homeText = "yeah welcome"
+            },
+            modifier = Modifier.width(200.dp).height(50.dp)
+        ) {
+            Text("Welcome")
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(
+            onClick = onNextClick,
+            modifier = Modifier.width(200.dp).height(50.dp)
+        ) {
+            Text("Next screen")
+        }
+    }
+}
+
+@Composable
+fun HomeScreen2(
+    modifier: Modifier = Modifier,
+    onNextClick: () -> Unit,
+    onPrevClick: () -> Unit
+) {
+    Column(
+        modifier = modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(text = "first subscreen", color = Color.Magenta)
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(onClick = onNextClick) {
+            Text("Next screen")
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(onClick = onPrevClick) {
+            Text("Previous screen")
+        }
+    }
+}
+
+@Composable
+fun HomeScreen3(
+    modifier: Modifier = Modifier,
+    onNextClick: () -> Unit,
+    onPrevClick: () -> Unit
+) {
+    Column(
+        modifier = modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Bottom,
+        horizontalAlignment = Alignment.End
+    ) {
+        Text(
+            text = "second subscreen",
+            color = Color.Yellow
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(onClick = onNextClick) {
+            Text("Next screen")
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(onClick = onPrevClick) {
+            Text("Previous screen")
+        }
+    }
+}
+
+@Composable
+fun HomeScreen4(
+    modifier: Modifier = Modifier,
+    onPrevClick: () -> Unit,
+    viewModel: MainViewModel = viewModel()
+) {
+    val itemsList by viewModel.items.collectAsState()
+
+    Column(
+        modifier = modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            contentPadding = PaddingValues(bottom = 16.dp)
+        ) {
+            items(
+                items = itemsList,
+                key = { it.id }
+            ) { currentItem ->
+                when (currentItem) {
+                    is CarItem -> CarItemView(currentItem)
+                    is MotorcycleItem -> MotorcycleItemView(currentItem)
+                    is PopularBrandsItem -> PopularBrandsHorizontalView(currentItem)
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Button(onClick = onPrevClick) {
+            Text("Previous screen")
+        }
+    }
 }
 
 @Composable
