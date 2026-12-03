@@ -1,28 +1,67 @@
 package com.example.lab1
 
-class TransportRepository {
-    fun getTransportList(): List<TransportItem> {
-        return listOf(
-            PopularBrandsItem(
-                id = "brands_row",
-                brands = listOf("BMW", "Audi", "Toyota", "Porsche", "Koenigsegg", "Ferrari", "Lamborghini", "Bugatti", "McLaren", "Aston Martin", "Pagani", "Mercedes", "Nissan")
-            ),
-            CarItem(id = "c1", brand = "BMW", model = "M3", color = "Blue", year = 2022),
-            CarItem(id = "c2", brand = "Toyota", model = "Camry", color = "Black", year = 2020),
-            MotorcycleItem(id = "m1", brand = "Yamaha", engineVolume = 600, type = "Sportbike"),
-            CarItem(id = "c3", brand = "Audi", model = "RS6", color = "Gray", year = 2023),
-            CarItem(id = "c4", brand = "Porsche", model = "911 GT3 RS", color = "Lizard Green", year = 2024),
-            CarItem(id = "c5", brand = "Koenigsegg", model = "Jesko Absolut", color = "White & Carbon", year = 2023),
-            CarItem(id = "c6", brand = "Ferrari", model = "SF90 Stradale", color = "Rosso Corsa Red", year = 2023),
-            CarItem(id = "c7", brand = "Lamborghini", model = "Revuelto", color = "Arancio Orange", year = 2024),
-            MotorcycleItem(id = "m2", brand = "Harley-Davidson", engineVolume = 1200, type = "Cruiser"),
-            CarItem(id = "c8", brand = "Bugatti", model = "Chiron Super Sport", color = "Blue / Black", year = 2022),
-            MotorcycleItem(id = "m3", brand = "Ducati", engineVolume = 1103, type = "Panigale V4"),
-            CarItem(id = "c9", brand = "McLaren", model = "750S", color = "Volcano Yellow", year = 2024),
-            CarItem(id = "c10", brand = "Aston Martin", model = "Valkyrie", color = "British Racing Green", year = 2023),
-            CarItem(id = "c11", brand = "Pagani", model = "Huayra Roadster", color = "Blue Carbon", year = 2022),
-            CarItem(id = "c12", brand = "Mercedes-AMG", model = "GT Black Series", color = "Magma Beam Orange", year = 2023),
-            CarItem(id = "c13", brand = "Nissan", model = "GT-R Nismo", color = "Bayside Blue", year = 2024)
-        )
+import com.example.lab1.db.AppDatabase
+import com.example.lab1.db.ManufacturerEntity
+import com.example.lab1.db.VehicleEntity
+import com.example.lab1.service.ManufacturerService
+import com.example.lab1.service.VehicleService
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+
+class TransportRepository(db: AppDatabase) {
+
+    val manufacturers = ManufacturerService(db.manufacturerDao())
+    val vehicles = VehicleService(db.vehicleDao())
+
+    suspend fun seedInitialDataIfEmpty() {
+        if (manufacturers.count() != 0) return
+
+        val bmwId = manufacturers.insert(ManufacturerEntity(name = "BMW", country = "Німеччина"))
+        val toyotaId = manufacturers.insert(ManufacturerEntity(name = "Toyota", country = "Японія"))
+        val yamahaId = manufacturers.insert(ManufacturerEntity(name = "Yamaha", country = "Японія"))
+
+        vehicles.insert(VehicleEntity(manufacturerId = bmwId, model = "M3", vehicleType = "CAR", color = "Синій", yearOrEngineVolume = 2022))
+        vehicles.insert(VehicleEntity(manufacturerId = toyotaId, model = "Camry", vehicleType = "CAR", color = "Чорний", yearOrEngineVolume = 2020))
+        vehicles.insert(VehicleEntity(manufacturerId = yamahaId, model = "YZF-R6", vehicleType = "MOTORCYCLE", color = "Синій", yearOrEngineVolume = 600, extraType = "Sportbike"))
+    }
+
+    fun getCombinedTransportItems(): Flow<List<TransportItem>> {
+        return combine(
+            manufacturers.getAll(),
+            vehicles.getAllWithManufacturer()
+        ) { brandList, vehicleList ->
+            buildList {
+                if (brandList.isNotEmpty()) {
+                    add(PopularBrandsItem(id = "brands_header", brands = brandList))
+                }
+                vehicleList.forEach { (v, m) ->
+                    if (v.vehicleType == "CAR") {
+                        add(
+                            CarItem(
+                                id = "car_${v.id}",
+                                dbId = v.id,
+                                manufacturerId = v.manufacturerId,
+                                brand = m.name,
+                                model = v.model,
+                                color = v.color,
+                                year = v.yearOrEngineVolume
+                            )
+                        )
+                    } else {
+                        add(
+                            MotorcycleItem(
+                                id = "moto_${v.id}",
+                                dbId = v.id,
+                                manufacturerId = v.manufacturerId,
+                                brand = m.name,
+                                model = v.model,
+                                engineVolume = v.yearOrEngineVolume,
+                                type = v.extraType.ifBlank { "Standard" }
+                            )
+                        )
+                    }
+                }
+            }
+        }
     }
 }
